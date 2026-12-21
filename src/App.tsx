@@ -118,14 +118,14 @@ export default function App() {
   const easeOut = [0.22, 1, 0.36, 1] as const
   const easeMenu = [0.76, 0, 0.24, 1] as const
   const overlayVariants = {
-    hidden: { clipPath: 'inset(0% 0% 100% 0%)' },
+    hidden: { opacity: 0 },
     visible: {
-      clipPath: 'inset(0% 0% 0% 0%)',
-      transition: { duration: reduceMotion ? 0 : .65, ease: easeMenu, staggerChildren: reduceMotion ? 0 : .07, delayChildren: reduceMotion ? 0 : .18 },
+      opacity: 1,
+      transition: { duration: reduceMotion ? 0 : .45, ease: easeMenu, staggerChildren: reduceMotion ? 0 : .07, delayChildren: reduceMotion ? 0 : .15 },
     },
     exit: {
-      clipPath: 'inset(0% 0% 100% 0%)',
-      transition: { duration: reduceMotion ? 0 : .45, ease: easeMenu },
+      opacity: 0,
+      transition: { duration: reduceMotion ? 0 : .3, ease: easeMenu },
     },
   }
   const menuItemVariants = {
@@ -249,7 +249,8 @@ export default function App() {
                 aria-expanded={menuOpen}
                 aria-controls="site-menu-overlay"
               >
-                <span /><span /><span />
+                <span className="burger-text">{menuOpen ? 'إغلاق' : 'القائمة'}</span>
+                <span className="burger-lines" aria-hidden="true"><span /><span /><span /></span>
               </button>
             </div>
           </div>
@@ -266,6 +267,7 @@ export default function App() {
             role="dialog"
             aria-modal="true"
             aria-label="القائمة الرئيسية"
+            style={{ backgroundColor: '#1E0B28' }}
             variants={overlayVariants}
             initial="hidden"
             animate="visible"
