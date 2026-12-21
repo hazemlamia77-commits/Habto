@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { motion, AnimatePresence, useScroll, useTransform, useSpring } from 'framer-motion'
+import { motion, AnimatePresence, useScroll, useTransform, useSpring, useReducedMotion } from 'framer-motion'
 
 /* ================= Verified company data (from Instagram @habatw1 bio & posts) ================= */
 const PHONE1 = '+963 995 551 480'
@@ -94,10 +94,50 @@ const FAQS = [
   { q: 'كيف أطلب عرض سعر لمشروعي الخاص؟', a: 'املأ نموذج التواصل في أسفل الصفحة أو راسلنا مباشرة على واتساب +963 995 551 480 مع تفاصيل المشروع، وسنرد عليكم بخطوات الدراسة والتصميم الإنشائي والعرض المناسب.' },
 ]
 
+/* Full-screen menu items — mapped to the site's real sections */
+const MENU_ITEMS = [
+  { label: 'الرئيسية', latin: 'HOME', desc: 'نبني اليوم… مدينة الغد', href: '#top', img: '/images/hero-generated.jpg', alt: 'مبنى مشروع هبطو سيتي عند الغسق' },
+  { label: 'من نحن', latin: 'ABOUT US', desc: 'جودة تُبنى بأدقّ التفاصيل', href: '#about', img: '/images/site-workers.jpg', alt: 'فرق العمل في موقع الإنشاء' },
+  { label: 'خدماتنا', latin: 'OUR SERVICES', desc: 'من المخطط إلى المفتاح', href: '#services', img: '/images/project-crane.jpg', alt: 'أعمال إنشاء بهيكل خرساني ورافعة' },
+  { label: 'هبطو سيتي السكني', latin: 'OUR PROJECTS', desc: 'شقق بالتقسيط ابتداءً من 7,600$', href: '#project', img: '/images/interior-living.jpg', alt: 'صالة مشروع هبطو سيتي بتشطيبات راقية' },
+  { label: 'كيف نعمل', latin: 'OUR APPROACH', desc: 'أربع خطوات حتى استلام المفتاح', href: '#process', img: '/images/site-concrete.jpg', alt: 'إشراف هندسي على أعمال خرسانية' },
+  { label: 'تواصل معنا', latin: 'CONTACT US', desc: 'لنبنِ معًا مشروعك القادم', href: '#contact', img: '/images/interior-2.jpg', alt: 'مساحة سكنية مشرقة بتشطيبات متقنة' },
+]
+
 /* ================= App ================= */
 export default function App() {
   const [scrolled, setScrolled] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
+  const [activeMenu, setActiveMenu] = useState(0)
+  const burgerRef = useRef<HTMLButtonElement>(null)
+  const overlayRef = useRef<HTMLDivElement>(null)
+  const wasMenuOpenRef = useRef(false)
+  const reduceMotion = useReducedMotion()
+  const closeMenu = () => setMenuOpen(false)
+
+  const easeOut = [0.22, 1, 0.36, 1] as const
+  const easeMenu = [0.76, 0, 0.24, 1] as const
+  const overlayVariants = {
+    hidden: { clipPath: 'inset(0% 0% 100% 0%)' },
+    visible: {
+      clipPath: 'inset(0% 0% 0% 0%)',
+      transition: { duration: reduceMotion ? 0 : .65, ease: easeMenu, staggerChildren: reduceMotion ? 0 : .07, delayChildren: reduceMotion ? 0 : .18 },
+    },
+    exit: {
+      clipPath: 'inset(0% 0% 100% 0%)',
+      transition: { duration: reduceMotion ? 0 : .45, ease: easeMenu },
+    },
+  }
+  const menuItemVariants = {
+    hidden: { opacity: 0, y: reduceMotion ? 0 : 38 },
+    visible: { opacity: 1, y: 0, transition: { duration: reduceMotion ? 0 : .6, ease: easeOut } },
+    exit: { opacity: 0, y: reduceMotion ? 0 : 14, transition: { duration: reduceMotion ? 0 : .16 } },
+  }
+  const menuListVariants = {
+    hidden: {},
+    visible: { transition: { staggerChildren: reduceMotion ? 0 : .075 } },
+    exit: {},
+  }
   const [lbIndex, setLbIndex] = useState<number | null>(null)
   const [openFaq, setOpenFaq] = useState<number | null>(0)
   const [form, setForm] = useState({ name: '', phone: '', interest: 'شقة في مشروع هبطو سيتي', message: '' })
@@ -125,6 +165,45 @@ export default function App() {
     document.body.style.overflow = lbIndex !== null ? 'hidden' : ''
     return () => { window.removeEventListener('keydown', onKey); document.body.style.overflow = '' }
   }, [lbIndex])
+
+  /* Full-screen menu: scroll lock, focus in/out, preload previews */
+  useEffect(() => {
+    if (menuOpen) {
+      wasMenuOpenRef.current = true
+      document.body.style.overflow = 'hidden'
+      document.body.classList.add('menu-open')
+      MENU_ITEMS.forEach(item => { const im = new Image(); im.src = item.img })
+      const t = setTimeout(() => {
+        overlayRef.current?.querySelector<HTMLElement>('.menu-link')?.focus({ preventScroll: true })
+      }, reduceMotion ? 0 : 500)
+      return () => clearTimeout(t)
+    }
+    document.body.style.overflow = ''
+    document.body.classList.remove('menu-open')
+    if (wasMenuOpenRef.current) {
+      wasMenuOpenRef.current = false
+      burgerRef.current?.focus({ preventScroll: true })
+    }
+  }, [menuOpen, reduceMotion])
+
+  /* Menu keyboard support: Escape closes, Tab stays trapped inside */
+  useEffect(() => {
+    if (!menuOpen) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { setMenuOpen(false); return }
+      if (e.key !== 'Tab') return
+      const overlayItems = overlayRef.current
+        ? Array.from(overlayRef.current.querySelectorAll<HTMLElement>('a[href], button:not([disabled])'))
+        : []
+      const focusables = [burgerRef.current, ...overlayItems].filter((el): el is HTMLElement => !!el)
+      if (!focusables.length) return
+      const idx = focusables.indexOf(document.activeElement as HTMLElement)
+      if (e.shiftKey && idx <= 0) { e.preventDefault(); focusables[focusables.length - 1].focus({ preventScroll: true }) }
+      else if (!e.shiftKey && idx === focusables.length - 1) { e.preventDefault(); focusables[0].focus({ preventScroll: true }) }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [menuOpen])
 
   const submitForm = (e: FormEvent) => {
     e.preventDefault()
@@ -161,17 +240,119 @@ export default function App() {
               <a className="nav-phone" href={`tel:${WA_NUMBER}`} aria-label="اتصل بنا">
                 <Icon d={I.phone} size={17} /><span dir="ltr">{PHONE1}</span>
               </a>
-              <button className="burger" onClick={() => setMenuOpen(!menuOpen)} aria-label="القائمة" aria-expanded={menuOpen}>
+              <button
+                ref={burgerRef}
+                type="button"
+                className={`burger${menuOpen ? ' open' : ''}`}
+                onClick={() => setMenuOpen(o => !o)}
+                aria-label={menuOpen ? 'إغلاق القائمة' : 'فتح القائمة'}
+                aria-expanded={menuOpen}
+                aria-controls="site-menu-overlay"
+              >
                 <span /><span /><span />
               </button>
             </div>
           </div>
-          <nav className={`mobile-menu${menuOpen ? ' open' : ''}`} aria-label="قائمة الجوال">
-            {navLinks.map(l => <a key={l.href} href={l.href} onClick={() => setMenuOpen(false)}>{l.label}</a>)}
-            <a href={PROJECT_WA} target="_blank" rel="noreferrer">استفسر عبر واتساب</a>
-          </nav>
         </div>
       </header>
+
+      {/* ---------- FULL-SCREEN MENU ---------- */}
+      <AnimatePresence>
+        {menuOpen && (
+          <motion.div
+            id="site-menu-overlay"
+            ref={overlayRef}
+            className="menu-overlay"
+            role="dialog"
+            aria-modal="true"
+            aria-label="القائمة الرئيسية"
+            variants={overlayVariants}
+            initial="hidden"
+            animate="visible"
+            exit="exit"
+          >
+            <div className="menu-pattern" aria-hidden="true" />
+            <svg className="menu-towers" viewBox="0 0 320 560" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
+              {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(i => {
+                const heights = [330, 470, 250, 540, 210, 410, 300, 500, 230, 380, 280, 440]
+                const h = heights[i]
+                return <line key={i} x1={24 + i * 26} y1={560} x2={24 + i * 26} y2={560 - h} stroke="#C9B8D4" strokeWidth="9" />
+              })}
+            </svg>
+
+            <div className="menu-inner">
+              <div className="menu-nav-col">
+                <motion.p className="menu-kicker" variants={menuItemVariants}>
+                  شركة هبطو للإنشاءات القابضة <span dir="ltr">HABATO HOLDING</span>
+                </motion.p>
+                <motion.nav variants={menuListVariants} aria-label="أقسام الموقع">
+                  <ul className="menu-list">
+                    {MENU_ITEMS.map((item, idx) => (
+                      <motion.li key={item.href} variants={menuItemVariants}>
+                        <a
+                          className={`menu-link${activeMenu === idx ? ' is-active' : ''}`}
+                          href={item.href}
+                          onClick={closeMenu}
+                          onMouseEnter={() => setActiveMenu(idx)}
+                          onFocus={() => setActiveMenu(idx)}
+                        >
+                          <span className="menu-idx">{String(idx + 1).padStart(2, '0')}</span>
+                          <span className="menu-label-wrap">
+                            <span className="menu-label">{item.label}</span>
+                            <span className="menu-latin" dir="ltr">{item.latin}</span>
+                            <span className="menu-line" aria-hidden="true" />
+                          </span>
+                          <span className="menu-arrow" aria-hidden="true"><Icon d={I.arrow} size={19} /></span>
+                        </a>
+                      </motion.li>
+                    ))}
+                  </ul>
+                </motion.nav>
+              </div>
+
+              <motion.aside className="menu-preview" variants={menuItemVariants} aria-hidden="true">
+                <div className="menu-preview-frame">
+                  <div className="menu-preview-imgwrap">
+                    <AnimatePresence initial={false}>
+                      <motion.img
+                        key={activeMenu}
+                        src={MENU_ITEMS[activeMenu].img}
+                        alt=""
+                        initial={{ opacity: 0, scale: reduceMotion ? 1 : 1.07 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        exit={{ opacity: 0 }}
+                        transition={{ duration: reduceMotion ? 0 : .45, ease: easeOut }}
+                      />
+                    </AnimatePresence>
+                    <span className="menu-preview-tag">{MENU_ITEMS[activeMenu].desc}</span>
+                  </div>
+                </div>
+                <div className="menu-preview-cap">
+                  <strong>{MENU_ITEMS[activeMenu].label}</strong>
+                  <span dir="ltr">{MENU_ITEMS[activeMenu].latin}</span>
+                </div>
+              </motion.aside>
+            </div>
+
+            <motion.div className="menu-foot" variants={menuItemVariants}>
+              <div className="container menu-foot-inner">
+                <div className="menu-foot-info">
+                  <a href={`tel:${WA_NUMBER}`} className="f-phone-link" aria-label="اتصل بشركة هبطو">
+                    <Icon d={I.phone} size={18} /><span className="f-phone" dir="ltr">{PHONE1}</span>
+                  </a>
+                  <a href={IG} target="_blank" rel="noreferrer" aria-label="حساب الشركة على إنستغرام">
+                    <InstagramIcon size={18} /><span dir="ltr">@habatw1</span>
+                  </a>
+                  <span className="f-loc"><Icon d={I.pin} size={18} />أعزاز — مشروع هبطو، شارع الجامعة</span>
+                </div>
+                <a className="btn btn-primary menu-cta" href={GENERAL_WA} target="_blank" rel="noreferrer" onClick={closeMenu}>
+                  ابدأ مشروعك <Icon d={I.arrow} size={18} />
+                </a>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* ---------- HERO ---------- */}
       <section className="hero" id="top" ref={heroRef}>
